@@ -163,6 +163,10 @@ def execute_snapshot_wave(
     )
     print(f"  ✓ Heatmap Workbook updated: {analysis_res['weekly_heatmap_xlsx']}", flush=True)
 
+    # 5. Prune >14-day raw observations (ledger stays intact) and compact/checkpoint DB
+    compact_res = db.compact_and_prune(retain_raw_obs_days=14)
+    print(f"  ✓ Database compacted & checkpointed (pruned {compact_res['pruned_observations']} old raw observations).", flush=True)
+
     completed_at = now_dublin_iso()
     print(f"[{completed_at}] ✅ SNAPSHOT WAVE COMPLETE.\n", flush=True)
 

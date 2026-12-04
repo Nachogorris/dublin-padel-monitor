@@ -34,13 +34,22 @@ jobs:
           pip install -r requirements.txt
           playwright install --with-deps chromium
 
+      - name: Decompress Database Snapshot
+        run: |
+          python -c "import lzma, pathlib; src=pathlib.Path('data/dublin_padel.db.xz'); dst=pathlib.Path('data/dublin_padel.db'); src.exists() and dst.write_bytes(lzma.decompress(src.read_bytes()))"
+
       - name: Execute Automated 7-Day Snapshot Wave
         run: |
           python -u monitor.py snapshot-wave --days 7
+
+      - name: Compress Database Snapshot
+        run: |
+          python -c "import lzma, pathlib; src=pathlib.Path('data/dublin_padel.db'); dst=pathlib.Path('data/dublin_padel.db.xz'); dst.write_bytes(lzma.compress(src.read_bytes(), preset=6))"
 
       - name: Commit and Push Updated Database & Heatmaps
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/dublin_padel.db output/
+          git add data/dublin_padel.db.xz output/
           git diff --quiet && git diff --staged --quiet || (git commit -m "chore(data): Automated 7-day snapshot pass [skip ci]" && git push)
+

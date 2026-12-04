@@ -569,6 +569,26 @@ class PadelDatabase:
                             )
         return stats
 
+    def compact_and_prune(self, retain_raw_obs_days: int = 14) -> dict[str, int]:
+        """Prune old raw availability_observations (keeping court_slot_ledger intact), checkpoint WAL, and VACUUM."""
+        from datetime import date, timedelta
+
+        cutoff_date = (date.today() - timedelta(days=retain_raw_obs_days)).isoformat()
+        with self.connect() as conn:
+            pruned_obs = conn.execute(
+                "DELETE FROM availability_observations WHERE target_date < ?",
+                (cutoff_date,),
+            ).rowcount
+
+        conn_vac = sqlite3.connect(str(self.db_path), isolation_level=None)
+        try:
+            conn_vac.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+            conn_vac.execute("VACUUM;")
+        finally:
+            conn_vac.close()
+
+        return {"pruned_observations": pruned_obs}
+
     def clear_test_rental_data(self) -> dict[str, int]:
         """Completely purges all test court availability observations, ledger, runs, and telemetry."""
         purged = {}

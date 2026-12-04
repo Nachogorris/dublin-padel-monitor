@@ -33,7 +33,30 @@ st.set_page_config(
 
 DATA_DIR = Path("data")
 DB_PATH = Path("data/dublin_padel.db")
+DB_XZ_PATH = Path("data/dublin_padel.db.xz")
 OUTPUT_DIR = Path("output")
+
+
+def ensure_db_ready() -> None:
+    """Decompress dublin_padel.db.xz -> dublin_padel.db when missing or updated from git."""
+    if DB_XZ_PATH.exists():
+        needs_extract = (not DB_PATH.exists()) or (
+            DB_XZ_PATH.stat().st_mtime > DB_PATH.stat().st_mtime
+        )
+        if needs_extract:
+            import lzma
+            import tempfile
+
+            raw_bytes = lzma.decompress(DB_XZ_PATH.read_bytes())
+            DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=DB_PATH.parent, delete=False) as tmp:
+                tmp.write(raw_bytes)
+                tmp_path = Path(tmp.name)
+            tmp_path.replace(DB_PATH)
+            st.cache_data.clear()
+
+
+ensure_db_ready()
 
 # Custom styling for clean sports-analytics look
 st.markdown(
